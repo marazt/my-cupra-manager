@@ -1,0 +1,250 @@
+﻿@page "/service-actions"
+@using Core.Enums
+@using global::App.Components.ViewDtos
+@using global::App.Services
+@using Management.Dtos
+@using Management.Services
+@using Microsoft.AspNetCore.Authorization
+@using Net.Codecrete.QrCodeGenerator
+@using Color = MudBlazor.Color
+@inject IServiceActionService ServiceActionService
+@inject IDialogService DialogService
+@inject AppConfigDto AppConfig
+
+@attribute [Authorize]
+
+<PageTitle>Service Actions</PageTitle>
+
+
+<MudText Typo="Typo.h3" GutterBottom="true">Service Actions</MudText>
+<MudText Typo="Typo.body1" Class="mb-8">Here you can see your service actions.</MudText>
+
+@if (_serviceActions == null)
+{
+    @if (StateProvider?.VehicleId == null || StateProvider.VehicleId == Guid.Empty)
+    {
+        <MudAlert Severity="Severity.Info">Please select a vehicle in <a href="/garage">Garage</a> first.</MudAlert>
+    }
+    else
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+}
+else
+{
+    if (_loading)
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+    
+    <MudText Typo="Typo.h5">Service Actions Overview</MudText>
+
+    <br/>
+
+    <MudTable Items="@_serviceActions"
+              Hover="true"
+              SortLabel="Sort By"
+              Elevation="0"
+              AllowUnsorted="false"
+              Striped="true"
+              Dense="false"
+              FixedHeader="true"
+              ReadOnly="false"
+              CanCancelEdit="true"
+              MultiSelection="true"
+              SelectedItems="@_selectedServiceActions"
+              SelectedItemsChanged="@((HashSet<ServiceActionDto> items) => OnSelectedItemsChanged(items))"
+              @bind-SelectedItem="@_selectedServiceAction"
+
+              CommitEditTooltip="Commit Edit"
+              RowEditPreview="BackupServiceAction"
+              RowEditCancel="ResetItemToOriginalValues"
+              RowEditCommit="ItemHasBeenCommitted"
+              RowsPerPage="@_take">
+        <ToolBarContent>
+            <MudButton Variant="Variant.Filled"
+                       OnClick="() => AddServiceAction()"
+                       Style="margin-right: 10px;"
+                       Color="Color.Primary" 
+                       StartIcon="@Icons.Material.Filled.Add"
+                       disabled="@_loading"
+            >
+                Add Service Action
+            </MudButton>
+        </ToolBarContent>
+        <HeaderContent>
+            @* <MudTh> *@
+            @*     <MudTableSortLabel SortBy="new Func<ServiceActionDto, object>(x => x.Id)">Id</MudTableSortLabel> *@
+            @* </MudTh> *@
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<ServiceActionDto, object>(x => x.Date)">Date
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<ServiceActionDto, object>(x => x.ActionType)">Action Type</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<ServiceActionDto, object>(x => x.Description)">Description</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<ServiceActionDto, object>(x => Utils.RoundDoubleToDecimalString(x.Price))">Price
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+            </MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            @* <MudTd DataLabel="Id">@context.Id</MudTd> *@
+            <MudTd DataLabel="Date">@context.Date?.FormatToDate()</MudTd>
+            <MudTd DataLabel="Action Type">@context.ActionType</MudTd>
+            <MudTd DataLabel="Description">@context.Description</MudTd>
+            <MudTd DataLabel="Price">@context.Price.RoundDoubleToDecimalString()</MudTd>
+            <MudTd DataLabel="">
+                <MudButton Variant="Variant.Filled"
+                           OnClick="() => DeleteServiceAction(context)"
+                           Style="margin-right: 0px;"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Delete"
+                           disabled="@_loading">
+                    Remove
+                </MudButton>
+            </MudTd>
+        </RowTemplate>
+        <RowEditingTemplate>
+            @* <MudTd DataLabel="Id">@context.Id</MudTd> *@
+            <MudTd DataLabel="Date">
+                <MudDatePicker @bind-Date="@context.Date" Required/>
+            </MudTd>
+            <MudTd DataLabel="Action Type">
+                <MudSelect T="ServiceActionType" @bind-Value="context.ActionType" Required>
+                    @foreach (var value in Enum.GetValues(typeof(ServiceActionType)).Cast<ServiceActionType>())
+                    {
+                        <MudSelectItem T="ServiceActionType" Value="@value">@value.ToString()</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudTd>
+            <MudTd DataLabel="Description">
+                <MudTextField @bind-Value="@context.Description" Required/>
+            </MudTd>
+            <MudTd DataLabel="Price">
+                <MudTextField @bind-Value="@context.Price" Required/>
+            </MudTd>
+        </RowEditingTemplate>
+
+        <PagerContent>
+            <MudPagination SelectedChanged="PageChanged" Count="@((_totalCountOfServiceActions + _take - 1) / _take)" Class="pa-12" Style=""/>
+        </PagerContent>
+    </MudTable>
+}
+
+@code {
+    private List<ServiceActionDto>? _serviceActions;
+    private int _totalCountOfServiceActions = 0;
+    private int _page = 0;
+    private int _take = 20;
+    private bool _loading = false;
+
+    private ServiceActionDto _selectedServiceAction = null;
+    private ServiceActionDto _serviceActionBeforeEdit;
+    private HashSet<ServiceActionDto> _selectedServiceActions = new();
+
+    [CascadingParameter]
+    private StateProvider? StateProvider { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadServiceActions();
+    }
+
+    private async Task LoadServiceActions()
+    {
+        _loading = true;
+        if (StateProvider?.VehicleId != null && StateProvider.VehicleId != Guid.Empty)
+        {
+            var data = await ServiceActionService.GetServiceActions(StateProvider.VehicleId.Value, null, null, null,_page * _take, _take);
+            _serviceActions = data.Items.OrderByDescending(e => e.Date).ToList();
+            _totalCountOfServiceActions = data.TotalCount;
+        }
+        
+        _loading = false;
+    }
+
+    private void BackupServiceAction(object element)
+    {
+        _serviceActionBeforeEdit = new ServiceActionDto
+        {
+            Date = ((ServiceActionDto) element).Date,
+            Price = ((ServiceActionDto) element).Price,
+            ActionType = ((ServiceActionDto) element).ActionType,
+            Description = ((ServiceActionDto) element).Description
+        };
+    }
+
+    private void ItemHasBeenCommitted(object element)
+    {
+        if (element == null)
+        {
+            return;
+        }
+        
+        _loading = true;
+        
+        ServiceActionService.UpdateServiceAction((ServiceActionDto) element);
+        
+        _loading = false;
+    }
+    
+    private void AddServiceAction()
+    {
+        _serviceActions?.Insert(0, new ServiceActionDto
+        {
+            Id = Guid.Empty,
+            Date = DateTime.UtcNow,
+            ActionType = ServiceActionType.Other,
+            Description = "Description",
+            Price = 0.0,
+            VehicleId = StateProvider?.VehicleId ?? Guid.Empty
+        });
+    }
+    
+    private void DeleteServiceAction(ServiceActionDto toDelete)
+    {
+        _loading = true;
+        
+        ServiceActionService.DeleteServiceAction(toDelete.Id);
+        _serviceActions?.Remove(toDelete);
+        _loading = false;
+    }
+
+    private void ResetItemToOriginalValues(object element)
+    {
+        ((ServiceActionDto) element).Date = _serviceActionBeforeEdit.Date;
+        ((ServiceActionDto) element).Price = _serviceActionBeforeEdit.Price;
+        ((ServiceActionDto) element).ActionType = _serviceActionBeforeEdit.ActionType;
+        ((ServiceActionDto) element).Description = _serviceActionBeforeEdit.Description;
+    }
+    
+
+    private async Task PageChanged(int i)
+    {
+        _page = i - 1;
+        await LoadServiceActions();
+    }
+
+    private void OnSelectedItemsChanged(HashSet<ServiceActionDto> selectedItems)
+    {
+        _selectedServiceActions = selectedItems;
+        
+        if (_selectedServiceActions.Count == 0)
+        {
+            return;
+        }
+
+        StateHasChanged();
+    }
+
+}

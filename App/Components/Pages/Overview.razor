@@ -1,0 +1,502 @@
+﻿@page "/overview"
+@using Management.Dtos
+@using Management.Services
+@using Microsoft.AspNetCore.Authorization
+@using Color = MudBlazor.Color
+@using LegendPosition = ApexCharts.LegendPosition
+@inject ITripService TripService
+@inject ILogger<Overview> Logger
+
+@attribute [Authorize]
+
+<PageTitle>Overview</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Overview</MudText>
+<MudText Typo="Typo.body1" Class="mb-8">Here you can see overview stats.</MudText>
+
+@if (_currentMontTrips == null || _previousMontTrips == null)
+{
+    @if (StateProvider?.VehicleId == null)
+    {
+        <MudAlert Severity="Severity.Info">Please select a vehicle in <a href="/garage">Garage</a> first.</MudAlert>
+    }
+    else
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+}
+else
+{
+    if (_loading)
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+
+    <MudGrid>
+        <MudItem xs="3">
+            <MudText Typo="Typo.h5">Current Month Overview @GetCurrentMonthName()</MudText>
+            <br/>
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Mileage Sum" SecondaryText="@_currentMonthMileageSum" IconColor="Color.Primary" Icon="@Icons.Material.Filled.Route"/>
+                    <MudListItem Text="Fuel Amount Sum" SecondaryText="@_currentMonthFuelAmountSum" IconColor="Color.Primary"
+                                 Icon="@Icons.Material.Filled.LocalGasStation"/>
+                    <MudListItem Text="Fuel Price Sum" SecondaryText="@_currentMonthFuelPriceSum" IconColor="Color.Primary"
+                                 Icon="@Icons.Material.Filled.Money"/>
+                </MudList>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="3">
+            <MudText Typo="Typo.h5">Previous Month Overview @GetPreviousMonthName()</MudText>
+            <br/>
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Mileage Sum" SecondaryText="@_previousMontMileageSum" IconColor="Color.Primary" Icon="@Icons.Material.Filled.Route"/>
+                    <MudListItem Text="Fuel Amount Sum" SecondaryText="@_previousMontFuelAmountSum" IconColor="Color.Primary"
+                                 Icon="@Icons.Material.Filled.LocalGasStation"/>
+                    <MudListItem Text="Fuel Price Sum" SecondaryText="@_previousMontFuelPriceSum" IconColor="Color.Primary"
+                                 Icon="@Icons.Material.Filled.Money"/>
+                </MudList>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="3">
+            <MudText Typo="Typo.h5">Long Term Overview</MudText>
+            <br/>
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Overall Mileage" SecondaryText="@_overallMileageSumFromTrips?.ToString()" IconColor="Color.Primary"
+                                 Icon="@Icons.Material.Filled.Route"/>
+                    <MudListItem Text="Overall Average Fuel Consumption"
+                                 SecondaryText="@Utils.RoundDoubleToDecimalString(_overallAverageFuelConsumptionFromTrips)" IconColor="Color.Primary"
+                                 Icon="@Icons.Material.Filled.LocalGasStation"/>
+
+                </MudList>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="3">
+            <MudText Typo="Typo.h5">Current Month Selection</MudText>
+            <br/>
+            <MudPaper Class="full-width">
+                <MudDatePicker Label="Current Month"
+                               Date="_currentMonth"
+                               OpenTo="OpenTo.Month"
+                               FixDay="1"
+                               DateFormat="MMMM yyyy"
+                               DateChanged="async (date) => await OnDateChange(date)"
+                />
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="6">
+            <MudText Typo="Typo.h5">Current Month Mileage @GetCurrentMonthName()</MudText>
+            <br/>
+            <MudPaper Class="align-center justify-center mud-width-full py-8">
+                <ApexChart TItem="TripDto"
+                           Title=""
+                           Options="@_currentMonthMileageOptions"
+                           @ref="_currentMonthMileageChart"
+                >
+
+                    <ApexPointSeries TItem="TripDto"
+                                     Items="@_currentMontTrips"
+                                     Name="Mileage"
+                                     XValue="@(e => e.ApproximateTripStartTimestamp.ToString(_DateFormat))"
+                                     YValue="@(e => e.MileageKm)"
+                                     Color="@_PrimaryColor"
+                                     SeriesType="SeriesType.Bar"
+                                     DataPointMutator="SetCustomData"/>
+                </ApexChart>
+
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="6">
+            <MudText Typo="Typo.h5">Previous Month Mileage @GetPreviousMonthName()</MudText>
+            <br/>
+            <MudPaper Class="align-center justify-center mud-width-full py-8">
+                <ApexChart TItem="TripDto"
+                           Title=""
+                           Options="@_previousMonthMileageOptions"
+                           @ref="_previousMonthMileageChart"
+                >
+
+                    <ApexPointSeries TItem="TripDto"
+                                     Items="@_previousMontTrips"
+                                     Name="Mileage"
+                                     XValue="@(e => e.ApproximateTripStartTimestamp.ToString(_DateFormat))"
+                                     YValue="@(e => e.MileageKm)"
+                                     Color="@_PrimaryColor"
+                                     SeriesType="SeriesType.Bar"
+                                     DataPointMutator="SetCustomData"/>
+                </ApexChart>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="6">
+            <MudText Typo="Typo.h5">Current Month Fuel Amount @GetCurrentMonthName()</MudText>
+            <br/>
+            <MudPaper Class="align-center justify-center mud-width-full py-8">
+                <ApexChart TItem="TripDto"
+                           Title=""
+                           Options="@_currentMonthFuelAmountOptions"
+                           @ref="_currentMonthFuelAmountChart"
+                >
+
+                    <ApexPointSeries TItem="TripDto"
+                                     Items="@_currentMontTrips"
+                                     Name="Fuel Amount"
+                                     XValue="@(e => e.ApproximateTripStartTimestamp.ToString(_DateFormat))"
+                                     YValue="@(e => Utils.RoundDoubleToDecimal(e.FuelAmount))"
+                                     Color="@_PrimaryColor"
+                                     SeriesType="SeriesType.Bar"
+                                     DataPointMutator="SetCustomData"/>
+                </ApexChart>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="6">
+            <MudText Typo="Typo.h5">Previous Month Fuel Amount @GetPreviousMonthName()</MudText>
+            <br/>
+            <MudPaper Class="align-center justify-center mud-width-full py-8">
+                <ApexChart TItem="TripDto"
+                           Title=""
+                           Options="@_previousMonthFuelAmountOptions"
+                           @ref="_previousMonthFuelAmountChart"
+                >
+                    <ApexPointSeries TItem="TripDto"
+                                     Items="@_previousMontTrips"
+                                     Name="Fuel Amount"
+                                     XValue="@(e => e.ApproximateTripStartTimestamp.ToString(_DateFormat))"
+                                     YValue="@(e => Utils.RoundDoubleToDecimal(e.FuelAmount))"
+                                     Color="@_PrimaryColor"
+                                     SeriesType="SeriesType.Bar"
+                                     DataPointMutator="SetCustomData"/>
+                </ApexChart>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="6">
+            <MudText Typo="Typo.h5">Current Month Average Fuel Consumption @GetCurrentMonthName()</MudText>
+            <br/>
+            <MudPaper Class="align-center justify-center mud-width-full py-8">
+                <ApexChart TItem="TripDto"
+                           Title=""
+                           Options="@_currentMonthAverageFuelConsumptionOptions"
+                           @ref="_currentMonthAverageFuelConsumptionChart"
+                >
+
+                    <ApexPointSeries
+                        TItem="TripDto"
+                        Items="@_currentMontTrips"
+                        Name="Average Fuel Consumption"
+                        XValue="@(e => e.ApproximateTripStartTimestamp.ToString(_DateFormat))"
+                        YValue="@(e => Utils.RoundDoubleToDecimal(e.AverageFuelConsumption))"
+                        Color="@_PrimaryColor"
+                        SeriesType="SeriesType.Bar"
+                        DataPointMutator="SetCustomData"
+                    />
+
+                    <ApexPointSeries
+                        TItem="TripDto"
+                        Items="@_currentMontTrips"
+                        Name="Expected Fuel Consumption"
+                        XValue="@(e => e.ApproximateTripStartTimestamp)"
+                        YValue="@(e => _ExpectedFuelConsumption)"
+                        Color="@_WhiteColor"
+                        SeriesType="SeriesType.Line"
+                    />
+
+                </ApexChart>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="6">
+            <MudText Typo="Typo.h5">Previous Month Average Fuel Consumption @GetPreviousMonthName()</MudText>
+            <br/>
+            <MudPaper Class="align-center justify-center mud-width-full py-8">
+                <ApexChart TItem="TripDto"
+                           Title=""
+                           Options="@_previousMonthAverageFuelConsumptionOptions"
+                           @ref="_previousMonthAverageFuelConsumptionChart"
+                >
+                    <ApexPointSeries
+                        TItem="TripDto"
+                        Items="@_previousMontTrips"
+                        Name="Average Fuel Consumption"
+                        XValue="@(e => e.ApproximateTripStartTimestamp.ToString(_DateFormat))"
+                        YValue="@(e => Utils.RoundDoubleToDecimal(e.AverageFuelConsumption))"
+                        Color="@_PrimaryColor"
+                        SeriesType="SeriesType.Bar"
+                        DataPointMutator="SetCustomData"
+                    />
+
+                    <ApexPointSeries
+                        TItem="TripDto"
+                        Items="@_previousMontTrips"
+                        Name="Expected Fuel Consumption"
+                        XValue="@(e => e.ApproximateTripStartTimestamp)"
+                        YValue="@(e => _ExpectedFuelConsumption)"
+                        Color="@_WhiteColor"
+                        SeriesType="SeriesType.Line"
+                    />
+
+                </ApexChart>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+
+    private List<TripDto>? _currentMontTrips;
+    private string _currentMonthMileageSum;
+    private string _currentMonthFuelAmountSum;
+    private string _currentMonthFuelPriceSum;
+    private ApexChartOptions<TripDto> _currentMonthMileageOptions;
+    private ApexChartOptions<TripDto> _currentMonthFuelAmountOptions;
+    private ApexChartOptions<TripDto> _currentMonthAverageFuelConsumptionOptions;
+    private ApexChart<TripDto>? _currentMonthMileageChart;
+    private ApexChart<TripDto>? _currentMonthFuelAmountChart;
+    private ApexChart<TripDto>? _currentMonthAverageFuelConsumptionChart;
+
+    private List<TripDto>? _previousMontTrips;
+    private string _previousMontMileageSum;
+    private string _previousMontFuelAmountSum;
+    private string _previousMontFuelPriceSum;
+    private ApexChartOptions<TripDto> _previousMonthMileageOptions;
+    private ApexChartOptions<TripDto> _previousMonthFuelAmountOptions;
+    private ApexChartOptions<TripDto> _previousMonthAverageFuelConsumptionOptions;
+    private ApexChart<TripDto>? _previousMonthMileageChart;
+    private ApexChart<TripDto>? _previousMonthFuelAmountChart;
+    private ApexChart<TripDto>? _previousMonthAverageFuelConsumptionChart;
+
+    private double? _overallMileageSumFromTrips;
+    private double? _overallAverageFuelConsumptionFromTrips;
+    private DateTime? _currentMonth = DateTime.UtcNow;
+    private bool _loading = false;
+
+    private static readonly string _PrimaryColor = "#95572B";
+    private static readonly string _WhiteColor = "#DBD3CB";
+    private static readonly decimal _ExpectedFuelConsumption = 6;
+    private static readonly string _DateFormat = "d.M.";
+
+    [CascadingParameter]
+    private StateProvider? StateProvider { get; set; }
+
+    public class AdditionalData
+    {
+        public string Label { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        if (StateProvider?.VehicleId != null && StateProvider.VehicleId != Guid.Empty)
+        {
+            var now = _currentMonth ?? DateTime.UtcNow;
+
+            var startOfMonth = new DateTime(now.Year, now.Month, 1, 0, 0, 0).ToUniversalTime();
+            var endOfMonth = new DateTime(now.Year, now.Month, DateTime.DaysInMonth(now.Year, now.Month), 23, 59, 59).ToUniversalTime();
+            var currentMonthTripsData = await TripService.GetTrips(StateProvider.VehicleId.Value, startOfMonth, endOfMonth, 0, int.MaxValue);
+            _currentMontTrips = currentMonthTripsData.Items.OrderBy(e => e.TripEndTimestamp).ToList();
+            _currentMonthMileageSum = Utils.RoundDoubleToDecimalString(_currentMontTrips.Sum(x => x.MileageKm));
+            _currentMonthFuelAmountSum = _currentMontTrips.Any(e => e.FuelAmount == null) ? Utils.InsufficientData : Utils.RoundDoubleToDecimalString(_currentMontTrips.Sum(x => x.FuelAmount));
+            _currentMonthFuelPriceSum = _currentMontTrips.Any(e => e.FuelPrice == null) ? Utils.InsufficientData : Utils.RoundDoubleToDecimalString(_currentMontTrips.Sum(x => x.FuelPrice));
+            _currentMonthMileageOptions = CreateChartOptions("Date", "Mileage (km)");
+            _currentMonthFuelAmountOptions = CreateChartOptions("Date", "Fuel Amount (l)");
+            _currentMonthAverageFuelConsumptionOptions = CreateChartOptions("Date", "Average Fuel Consumption (l/100km)");
+            
+            var previousMonth = now.AddMonths(-1);
+            var startOfPreviousMonth = new DateTime(previousMonth.Year, previousMonth.Month, 1, 0, 0, 0).ToUniversalTime();
+            var endOfPreviousMonth = new DateTime(previousMonth.Year, previousMonth.Month, DateTime.DaysInMonth(previousMonth.Year, previousMonth
+                .Month), 23, 59, 59).ToUniversalTime();
+            var previousMonthTripsData = await TripService.GetTrips(StateProvider.VehicleId.Value, startOfPreviousMonth, endOfPreviousMonth, 0, int.MaxValue);
+            _previousMontTrips = previousMonthTripsData.Items.OrderBy(e => e.TripEndTimestamp).ToList();
+            
+            // _previousMontTrips = _previousMontTrips.GroupBy(e => e.ApproximateTripStartTimestamp.Date).Select(g => new
+            // TripDto{
+            //     Id=Guid.Empty,
+            //     TripId = string.Join(",", g.Select(x => x.TripId)),
+            //     VehicleId = g.First().VehicleId,
+            //     TripGroupId = g.First().TripGroupId,
+            //     MileageKm = g.Sum(x => x.MileageKm),
+            //     AverageFuelConsumption = g.Sum(x => x.FuelAmount) != null && g.Sum(x => x.MileageKm) > 0 ? g.Sum(x => x.FuelAmount) / g.Sum(x => x.MileageKm) * 100 : (double?)null,
+            //     FuelAmount = g.Sum(x => x.FuelAmount),
+            //     FuelPrice = g.Sum(x => x.FuelPrice),
+            //     Description = string.Join(",", g.Select(x => x.Description)),
+            //     TripEndTimestamp = g.First().TripEndTimestamp.Date,
+            //     ApproximateTripStartTimestamp = g.First().ApproximateTripStartTimestamp.Date
+            // })
+            //     .OrderBy(e => e.TripEndTimestamp)
+            //     .ToList();
+            //
+            _previousMontMileageSum = Utils.RoundDoubleToDecimalString(_previousMontTrips.Sum(x => x.MileageKm));
+            _previousMontFuelAmountSum = _previousMontTrips.Any(e => e.FuelAmount == null) ? Utils.InsufficientData : Utils.RoundDoubleToDecimalString(_previousMontTrips.Sum(x => x.FuelAmount));
+            _previousMontFuelPriceSum = _previousMontTrips.Any(e => e.FuelPrice == null) ? Utils.InsufficientData : Utils.RoundDoubleToDecimalString(_previousMontTrips.Sum(x => x.FuelPrice));
+            _previousMonthMileageOptions = CreateChartOptions("Date", "Mileage (km)");
+            _previousMonthFuelAmountOptions = CreateChartOptions("Date", "Fuel Amount (l)");
+            _previousMonthAverageFuelConsumptionOptions = CreateChartOptions("Date", "Average Fuel Consumption (l/100km)");
+
+            Logger.LogInformation("Current date range: {From} - {To}.", startOfMonth, endOfMonth);
+            Logger.LogInformation("Current month trips count: {Count}.", _currentMontTrips.Count);
+            Logger.LogInformation("Previous date range: {From} - {To}.", startOfPreviousMonth, endOfPreviousMonth);
+            Logger.LogInformation("Previous month trips count: {Count}.", _previousMontTrips.Count);
+            
+            var allTripsData = await TripService.GetTrips(StateProvider.VehicleId.Value, null, null, 0, int.MaxValue);
+            var allTrips = allTripsData.Items;
+            _overallMileageSumFromTrips = allTrips.Sum(x => x.MileageKm);
+            var validTrips = allTrips.Where(e => e.AverageFuelConsumption != null).ToList();
+            _overallAverageFuelConsumptionFromTrips = validTrips.Count > 0 ? validTrips.Sum(e => e.FuelAmount) / validTrips.Sum(e => e.MileageKm) * 100 : 0;
+        }
+
+        _loading = false;
+    }
+
+    private async Task OnDateChange(DateTime? newDate)
+    {
+        _currentMonth = newDate;
+        await LoadData();
+        StateHasChanged();
+
+        if (_currentMonthMileageChart != null)
+        {
+            await _currentMonthMileageChart.UpdateSeriesAsync(false);
+        }
+
+        if (_currentMonthFuelAmountChart != null)
+        {
+            await _currentMonthFuelAmountChart.UpdateSeriesAsync(false);
+        }
+
+        if (_currentMonthAverageFuelConsumptionChart != null)
+        {
+            await _currentMonthAverageFuelConsumptionChart.UpdateSeriesAsync(false);
+        }
+
+        if (_previousMonthMileageChart != null)
+        {
+            await _previousMonthMileageChart.UpdateSeriesAsync(false);
+        }
+
+        if (_previousMonthFuelAmountChart != null)
+        {
+            await _previousMonthFuelAmountChart.UpdateSeriesAsync(false);
+        }
+
+        if (_previousMonthAverageFuelConsumptionChart != null)
+        {
+            await _previousMonthAverageFuelConsumptionChart.UpdateSeriesAsync(false);
+        }
+    }
+
+    private void SetCustomData(DataPoint<TripDto> datapoint)
+    {
+        datapoint.Extra = new AdditionalData {Label = datapoint.Items.FirstOrDefault()?.Description ?? "No description"};
+    }
+
+    private string GetCurrentMonthName()
+    {
+        return _currentMonth == null ? string.Empty : $" ({_currentMonth?.ToString("MMMM yyyy")})";
+    }
+
+    private string GetPreviousMonthName()
+    {
+        return _currentMonth == null ? string.Empty : $" ({_currentMonth?.AddMonths(-1):MMMM yyyy})";
+    }
+
+    private ApexChartOptions<TripDto> CreateChartOptions(string xAxisTitle, string yAxisTitle)
+    {
+        return new ApexChartOptions<TripDto>
+        {
+            Chart = new Chart
+            {
+                Toolbar = new Toolbar
+                {
+                    Show = false
+                },
+                Height = 400
+            },
+            PlotOptions = new PlotOptions
+            {
+                Bar = new PlotOptionsBar
+                {
+                }
+            },
+            Xaxis = new XAxis
+            {
+                Title = new AxisTitle
+                {
+                    Text = xAxisTitle,
+                    Style = new AxisTitleStyle
+                    {
+                        FontSize = "14px",
+                        Color = _WhiteColor
+                    }
+                },
+                Labels = new XAxisLabels
+                {
+                    Style = new AxisLabelStyle
+                    {
+                        FontSize = "14px",
+                        Colors = _WhiteColor
+                    },
+                    Rotate = 90
+                }
+            },
+            Yaxis = new List<YAxis>
+            {
+                new()
+                {
+                    Title = new AxisTitle
+                    {
+                        Text = yAxisTitle,
+                        Style = new AxisTitleStyle
+                        {
+                            FontSize = "14px",
+                            Color = _WhiteColor
+                        }
+                    },
+                    Labels = new YAxisLabels
+                    {
+                        Style = new AxisLabelStyle
+                        {
+                            FontSize = "14px",
+                            Colors = _WhiteColor
+                        }
+                    }
+                }
+            },
+            Legend = new Legend
+            {
+                Position = LegendPosition.Right
+            },
+            Tooltip = new Tooltip
+            {
+                X = new TooltipX
+                {
+                    Formatter = @"function(value, opts) {
+                    if (value === undefined) {return '';}
+                    let extra = opts.w.config.series[opts.seriesIndex].data[opts.dataPointIndex].extra;
+                    return '[' + extra.label + ']'}"
+                    // Formatter = @"function(value, opts) {
+                    // if (value === undefined) {return '';}
+                    // let extra = opts.w.config.series[opts.seriesIndex].data[opts.dataPointIndex].extra;
+                    // return 'Date:' + value + ' [' + extra.label + ']'}"
+                }
+            }
+        };
+    }
+
+}

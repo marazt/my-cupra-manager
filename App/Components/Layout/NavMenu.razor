@@ -1,0 +1,40 @@
+﻿@implements IDisposable
+@inject NavigationManager NavigationManager
+@using Color = MudBlazor.Color
+
+<MudNavMenu Rounded="true" Margin="Margin.Dense" Color="Color.Primary" Class="pa-2">
+    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
+
+    <MudNavLink Href="garage" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Garage">Garage</MudNavLink>
+    <MudNavLink Href="vehicle" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.CarRental">Vehicle</MudNavLink>
+    <MudNavLink Href="overview" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Dashboard">Overview</MudNavLink>
+    <MudNavLink Href="trips" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Map">Trips</MudNavLink>
+    <MudNavLink Href="service-actions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.HomeRepairService">Service Actions</MudNavLink>
+    <MudNavLink Href="locations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MyLocation">Locations</MudNavLink>
+    <MudNavLink Href="updates" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Update">Updates</MudNavLink>
+    <MudNavLink Href="notifications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Notifications">Notifications</MudNavLink>
+    @* <MudDivider /> *@
+    <MudNavLink Href="auth/logout" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Logout">Logout</MudNavLink>
+</MudNavMenu>
+
+@code {
+    private string? currentUrl;
+
+    protected override void OnInitialized()
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+
+}

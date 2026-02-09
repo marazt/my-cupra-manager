@@ -1,0 +1,68 @@
+﻿services:
+  traefik:
+    image: traefik:v2.11
+    container_name: traefik
+    restart: always
+    command:
+      - "--api.insecure=false"
+      - "--providers.docker=true"
+      - "--entrypoints.web.address=:80"
+      - "--log.level=DEBUG"
+      - "--accesslog=true"
+    ports:
+      - "80:80"
+      - "443:443"
+    #      - "8080:8080" # Traefik Dashboard
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+
+  db:
+    image: postgres:18.1-alpine
+    container_name: db
+    restart: always
+    environment:
+      POSTGRES_USER: "${DB_USERNAME}"
+      POSTGRES_PASSWORD: "${DB_PASSWORD}"
+      POSTGRES_DB: "${DB_NAME}"
+    ports:
+      - "${DB_PORT}:${DB_PORT}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  app:
+    image: mcm
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    container_name: app
+    restart: always
+    depends_on:
+      - db
+      - traefik
+    environment:
+      AppConfig__AllowedEmails: "${ALLOWED_EMAILS}"
+      AppConfig__FuelPrice: "${FUEL_PRICE}"
+      AppConfig__MyCupraPassword: "${MY_CUPRA_PASSWORD}"
+      AppConfig__MyCupraUsername: "${MY_CUPRA_USERNAME}"
+      AppConfig__QrPaymentAccountNumber: "${QR_PAYMENT_ACCOUNT_NUMBER}"
+      AppConfig__QrPaymentRecipientEmail: "${QR_PAYMENT_RECIPIENT_EMAIL}"
+      AppConfig__QrPaymentRecipientName: "${QR_PAYMENT_RECIPIENT_NAME}"
+      AppConfig__QrPaymentText: "${QR_PAYMENT_TEXT}"
+      AppConfig__QrPaymentVariableSymbol: "${QR_PAYMENT_VARIABLE_SYMBOL}"
+      AppConfig__SyncfusionLicenseKey: "${SYNCFUSION_LICENSE_KEY}"
+      Authentication__Google__AuthorizationEndpoint: "${GOOGLE_AUTHORIZATION_ENDPOINT}"
+      Authentication__Google__ClientId: "${GOOGLE_CLIENT_ID}"
+      Authentication__Google__ClientSecret: "${GOOGLE_CLIENT_SECRET}"
+      ConnectionStrings__DefaultConnection: "${DEFAULT_CONNECTION}"
+      DefaultNumberOfTravellers: "${DEFAULT_NUMBER_OF_TRAVELLERS}"
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mcm.rule=Host(`mcm.mpolak.net`)"
+      - "traefik.http.services.mcm.loadbalancer.server.port=8080"
+    networks:
+      - default
+
+volumes:
+  postgres_data:
+    driver: local

@@ -1,0 +1,69 @@
+﻿@page "/garage"
+@using Management.Dtos
+@using Management.Services
+@using Microsoft.AspNetCore.Authorization
+@inject IVehicleService VehicleService
+
+@attribute [Authorize]
+
+<PageTitle>Garage</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Garage</MudText>
+<MudText Typo="Typo.body1" Class="mb-8">Here you can see all your cars.</MudText>
+
+@if (_vehicles == null)
+{
+    <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+        <MudProgressCircular Color="MudBlazor.Color.Primary" Indeterminate="true"/>
+    </MudOverlay>
+}
+else
+{
+    <MudTable Items="_vehicles" Hover="true" SortLabel="Sort By" Elevation="0" AllowUnsorted="false" Striped="true" Dense="false" FixedHeader="true"
+              Height="60vh">
+        <HeaderContent>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<VehicleDto, object>(x=>x.Nickname)">Nickname</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<VehicleDto, object>(x=>x.Vin)">VIN</MudTableSortLabel>
+            </MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Nickname">@context.Nickname</MudTd>
+            <MudTd DataLabel="VIN">@context.Vin</MudTd>
+            <MudTd DataLabel="">
+                <MudButton Variant="Variant.Filled"
+                           OnClick="async () => await SetVehicle(context)"
+                           Color="MudBlazor.Color.Primary"
+                           Disabled="context.Id == StateProvider?.VehicleId">Select
+                </MudButton>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<VehicleDto>? _vehicles;
+
+    [CascadingParameter]
+    private StateProvider? StateProvider { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _vehicles = (await VehicleService.GetVehicles()).Items;
+    }
+
+    private async Task SetVehicle(VehicleDto vehicle)
+    {
+        if (StateProvider is not null)
+        {
+            await StateProvider.SetVehicleId(vehicle.Id);
+            await StateProvider.SetVehicleNickname(vehicle.Nickname);
+            await StateProvider.SetVehicleVin(vehicle.Vin);
+            StateProvider.StateChanged();
+        }
+    }
+
+}

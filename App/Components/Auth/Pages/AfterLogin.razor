@@ -1,0 +1,51 @@
+﻿@page "/auth/after-login"
+@using System.Security.Claims
+@using Management.Dtos
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using Newtonsoft.Json
+@inject NavigationManager NavigationManager
+@inject ILogger<AfterLogin> Logger
+@inject AppConfigDto AppConfig
+
+@code
+{
+    [CascadingParameter]
+    public HttpContext HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!HttpContext.User.Identity.IsAuthenticated)
+        {
+            Logger.LogDebug("User is not authenticated.");
+            return;
+        }
+
+        var email = HttpContext.User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
+        var name = HttpContext.User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value;
+
+        Logger.LogDebug("User is authenticated. Email: {email}, Name: {name}", email, name);
+
+        var allowedEmails = JsonConvert.DeserializeObject<HashSet<string>>(AppConfig.AllowedEmails);
+
+        if (allowedEmails.All(e => e.ToLower() != email?.ToLower()))
+        {
+            Logger.LogDebug("Access denied for email: {email}", email);
+            // Explicit sign out cause otherwise the user is still authenticated via Google package.
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            NavigationManager.NavigateTo(Constants.AccessDeniedPath);
+        }
+        else
+        {
+            var claimsIdentity = new ClaimsIdentity([
+                new Claim(ClaimTypes.Email, email),
+                new Claim(ClaimTypes.Name, name),
+                new Claim(ClaimTypes.Role, Constants.AdminRole)
+            ], CookieAuthenticationDefaults.AuthenticationScheme);
+
+            var claimsPrincipal = new ClaimsPrincipal(claimsIdentity);
+            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, claimsPrincipal);
+            NavigationManager.NavigateTo(Constants.HomePath);
+        }
+    }
+}

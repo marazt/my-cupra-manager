@@ -1,0 +1,90 @@
+﻿@page "/updates"
+@using Management.Dtos
+@using Management.Services
+@using Microsoft.AspNetCore.Authorization
+@using Color = MudBlazor.Color
+@inject IUpdateService UpdateService
+
+@attribute [Authorize]
+
+<PageTitle>Updates</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Updates</MudText>
+<MudText Typo="Typo.body1" Class="mb-8">Here you can see updates from My Cupra API.</MudText>
+
+@if (_updates == null)
+{
+    <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+        <MudProgressCircular Color="MudBlazor.Color.Primary" Indeterminate="true"/>
+    </MudOverlay>
+}
+else
+{
+    if (_loading)
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+    
+    <MudTable Items="@_updates" 
+              Hover="true" 
+              SortLabel="Sort By" 
+              Elevation="0" 
+              AllowUnsorted="false" 
+              Striped="true" 
+              Dense="false" 
+              FixedHeader="true"
+              RowsPerPage="@_take"
+              >
+        <HeaderContent>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<UpdateDto, object>(x=>x.CreatedAt)">Created At</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<UpdateDto, object>(x => x.UpdateType)">Update Type
+                </MudTableSortLabel>
+            </MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Created At">@context.CreatedAt.FormatToDatetime()</MudTd>
+            <MudTd DataLabel="Update Type">@context.UpdateType</MudTd>
+        </RowTemplate>
+
+        <PagerContent>
+            <MudPagination SelectedChanged="PageChanged" Count="@((_totalCountOfUpdates) / _take)" Class="pa-12" Style=""/>
+        </PagerContent>
+    </MudTable>
+}
+
+@code {
+    private List<UpdateDto>? _updates;
+    private int _totalCountOfUpdates = 0;
+    private int _page = 0;
+    private int _take = 20;
+    private bool _loading = false;
+
+    [CascadingParameter]
+    private StateProvider? StateProvider { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUpdates();
+    }
+
+    private async Task LoadUpdates()
+    {
+        _loading = true;
+        var data = await UpdateService.GetUpdates(_page * _take, _take);
+        _updates = data.Items;
+        _totalCountOfUpdates = data.TotalCount;
+        _loading = false;
+    }
+    
+    private async Task PageChanged(int i)
+    {
+        _page = i - 1;
+        await LoadUpdates();
+    }
+
+}

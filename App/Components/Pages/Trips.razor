@@ -1,0 +1,448 @@
+﻿@page "/trips"
+@using global::App.Components.ViewDtos
+@using global::App.Services
+@using Management.Dtos
+@using Management.Services
+@using Microsoft.AspNetCore.Authorization
+@using Net.Codecrete.QrCodeGenerator
+@using Color = MudBlazor.Color
+@inject ITripService TripService
+@inject IDialogService DialogService
+@inject AppConfigDto AppConfig
+
+@attribute [Authorize]
+
+<PageTitle>Trips</PageTitle>
+
+
+<MudText Typo="Typo.h3" GutterBottom="true">Trips</MudText>
+<MudText Typo="Typo.body1" Class="mb-8">Here you can see your trips.</MudText>
+
+@if (_trips == null)
+{
+    @if (StateProvider?.VehicleId == null || StateProvider.VehicleId == Guid.Empty)
+    {
+        <MudAlert Severity="Severity.Info">Please select a vehicle in <a href="/garage">Garage</a> first.</MudAlert>
+    }
+    else
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+}
+else
+{
+    if (_loading)
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+    
+    <MudText Typo="Typo.h5">Selected Trips Sums</MudText>
+
+    <br/>
+
+    <MudGrid>
+        <MudItem xs="3">
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Mileage Sum" SecondaryText="@Utils.RoundDoubleToDecimalString(GetSelectionSum(_selectedTrips, trip => trip.MileageKm))"
+                                 IconColor="Color.Primary"
+                                 Icon="@Icons.Material.Filled.Route"/>
+                </MudList>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="3">
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Fuel Amount Sum"
+                                 SecondaryText="@Utils.RoundDoubleToDecimalString(GetSelectionSum(_selectedTrips, trip => trip.FuelAmount))"
+                                 IconColor="Color.Primary" Icon="@Icons.Material.Filled.LocalGasStation"/>
+                </MudList>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="3">
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Fuel Price Sum"
+                                 SecondaryText="@Utils.RoundDoubleToDecimalString(GetSelectionSum(_selectedTrips, trip => trip.FuelPrice))"
+                                 IconColor="Color.Primary" Icon="@Icons.Material.Filled.Money"/>
+                </MudList>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="3">
+        </MudItem>
+    </MudGrid>
+
+    <br/>
+    
+    <MudText Typo="Typo.h5">Selected Trips Traveller Fuel Price</MudText>
+
+    <br/>
+    
+    <MudTable Items="@_tripPrices"
+              Hover="true"
+              SortLabel="Sort By"
+              Elevation="0"
+              AllowUnsorted="false"
+              Striped="true"
+              Dense="false"
+              FixedHeader="true"
+    >
+        <HeaderContent>
+            <MudTh>Trip Id</MudTh>
+            @{
+                for (var i = 0; i < _numberOfTravellers; i++)
+                {
+                    var index = i + 1;
+                    <MudTh>Traveller @index</MudTh>
+                }
+            }
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Trip Id">@context.TripId</MudTd>
+            @{
+                foreach (var tfp in @context.TravellerFuelPrices)
+                {
+                    <MudTd>
+                        @Utils.RoundDoubleToDecimal(tfp)
+                        &nbsp;
+                        <MudButton
+                            Variant="Variant.Filled"
+                            OnClick="async () => await GenerateQrCodeDialog(tfp)"
+                            Color="Color.Primary"
+                            Disabled="@(tfp == 0)"
+                        >QR code
+                        </MudButton>
+                    </MudTd>
+                }
+            }
+        </RowTemplate>
+    </MudTable>
+
+    <br/>
+    
+    <MudText Typo="Typo.h5">Trips Overview</MudText>
+
+    <br/>
+
+    <MudTable Items="@_trips"
+              Hover="true"
+              SortLabel="Sort By"
+              Elevation="0"
+              AllowUnsorted="false"
+              Striped="true"
+              Dense="false"
+              FixedHeader="true"
+              ReadOnly="false"
+              CanCancelEdit="true"
+              MultiSelection="true"
+              SelectedItems="@_selectedTrips"
+              SelectedItemsChanged="@((HashSet<TripDto> items) => OnSelectedItemsChanged(items))"
+              @bind-SelectedItem="@_selectedTrip"
+
+              CommitEditTooltip="Commit Edit"
+              RowEditPreview="BackupTrip"
+              RowEditCancel="ResetItemToOriginalValues"
+              RowEditCommit="ItemHasBeenCommitted"
+              RowsPerPage="@_take"
+    >
+        <HeaderContent>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>x.TripId)">Trip Id</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>Utils.RoundDoubleToDecimalString(x.AverageSpeedKmph))">Average Speed Kmph
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>Utils.RoundDoubleToDecimalString(x.MileageKm))">Mileage (Km)</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>Utils.RoundDoubleToDecimalString(x.OverallMileageKm))">Overall Mileage (Km)
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>x.StartMileageKm)">Start Mileage (Km)</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>x.TravelTimeMinutes)">Travel Time (Minutes)</MudTableSortLabel>
+            </MudTh>
+            @* <MudTh> *@
+            @*     <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>x.ApproximateTripStartTimestamp)">Approximate Trip Start</MudTableSortLabel> *@
+            @* </MudTh> *@
+            @* <MudTh> *@
+            @*     <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>x.TripEndTimestamp)">Trip End</MudTableSortLabel> *@
+            @* </MudTh> *@
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>x.TripEndTimestamp)">Trip Date</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>(x.FuelPrice / x.NumberOfTravellers) ?? 0)">Fuel Price Per Traveller</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>Utils.RoundDoubleToDecimalString(x.AverageFuelConsumption))">Average Fuel Consumption
+                    (l)
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>Utils.RoundDoubleToDecimalString(x.FuelAmount))">Fuel Amount</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>Utils.RoundDoubleToDecimalString(x.FuelPrice))">Fuel Price</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>x.NumberOfTravellers)">Number Of Travellers</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<TripDto, object>(x=>x.Description ?? string.Empty)">Description</MudTableSortLabel>
+            </MudTh>
+            <MudTh>Show Map</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Trip Id">@context.TripId</MudTd>
+            <MudTd DataLabel="Average Speed Kmph">@Utils.RoundDoubleToDecimalString(context.AverageSpeedKmph)</MudTd>
+            <MudTd DataLabel="Mileage (Km)">@Utils.RoundDoubleToDecimalString(context.MileageKm)</MudTd>
+            <MudTd DataLabel="Overall Mileage (Km)">@Utils.RoundDoubleToDecimalString(context.OverallMileageKm)</MudTd>
+            <MudTd DataLabel="Start Mileage (Km)">@Utils.RoundDoubleToDecimalString(context.StartMileageKm)</MudTd>
+            <MudTd DataLabel="Travel Time (Minutes)">@Utils.RoundDoubleToDecimalString(context.TravelTimeMinutes)</MudTd>
+            @* <MudTd DataLabel=">Approximate Trip Start">@context.ApproximateTripStartTimestamp</MudTd> *@
+            @* <MudTd DataLabel="Trip End">@context.TripEndTimestamp</MudTd> *@
+            <MudTd DataLabel="Trip Date">@context.TripEndTimestamp.FormatToDate()</MudTd>
+            <MudTd DataLabel="Fuel Price Per Traveller">@((context.FuelPrice / context.NumberOfTravellers).RoundDoubleToDecimalString())</MudTd>
+            <MudTd DataLabel="Average Fuel Consumption (l)">@context.AverageFuelConsumption.RoundDoubleToDecimalString()</MudTd>
+            <MudTd DataLabel="Fuel Amount">@context.FuelAmount.RoundDoubleToDecimalString()</MudTd>
+            <MudTd DataLabel="Fuel Price">@context.FuelPrice.RoundDoubleToDecimalString()</MudTd>
+            <MudTd DataLabel="Number Of Travellers">@context.NumberOfTravellers</MudTd>
+            <MudTd DataLabel="Description">@context.Description</MudTd>
+            <MudTd DataLabel="">
+                <MudButton
+                    Variant="Variant.Filled"
+                    OnClick="async () => await ShowMap(context)"
+                    Color="Color.Primary"
+                    Disabled="@(!context.Locations.Any())"
+                >Show Map
+                </MudButton>
+            </MudTd>
+        </RowTemplate>
+        <RowEditingTemplate>
+            <MudTd DataLabel="Trip Id">@context.TripId</MudTd>
+            <MudTd DataLabel="Average Speed Kmph">@context.AverageSpeedKmph</MudTd>
+            <MudTd DataLabel="Mileage (Km)">@context.MileageKm</MudTd>
+            <MudTd DataLabel="Overall Mileage (Km)">@context.OverallMileageKm</MudTd>
+            <MudTd DataLabel="Start Mileage (Km)">@context.StartMileageKm</MudTd>
+            <MudTd DataLabel="Travel Time (Minutes)">@context.TravelTimeMinutes</MudTd>
+            @* <MudTd DataLabel=">Approximate Trip Start">@context.ApproximateTripStartTimestamp</MudTd> *@
+            @* <MudTd DataLabel="Trip End">@context.TripEndTimestamp</MudTd> *@
+            <MudTd DataLabel="Trip Date">@context.TripEndTimestamp.FormatToDate()</MudTd>
+            <MudTd DataLabel="Fuel Price Per Traveller">@((context.FuelPrice / context.NumberOfTravellers).RoundDoubleToDecimalString())</MudTd>
+            <MudTd DataLabel="Average Fuel Consumption (l)">@context.AverageFuelConsumption</MudTd>
+            <MudTd DataLabel="Fuel Amount">
+                <MudTextField @bind-Value="context.FuelAmount" Required/>
+            </MudTd>
+            <MudTd DataLabel="Fuel Price">
+                <MudTextField @bind-Value="@context.FuelPrice" Required/>
+            </MudTd>
+            <MudTd DataLabel="Number Of Travellers">
+                <MudTextField @bind-Value="@context.NumberOfTravellers" Required/>
+            </MudTd>
+            <MudTd DataLabel="Description">
+                <MudTextField @bind-Value="context.Description" Required/>
+            </MudTd>
+            <MudTd DataLabel="">
+            </MudTd>
+        </RowEditingTemplate>
+
+        <PagerContent>
+            <MudPagination SelectedChanged="PageChanged" Count="@((_totalCountOfTrips + _take - 1) / _take)" Class="pa-12" Style=""/>
+        </PagerContent>
+    </MudTable>
+}
+
+@code {
+    private List<TripDto>? _trips;
+    private int _totalCountOfTrips = 0;
+    private int _page = 0;
+    private int _take = 20;
+    private bool _loading = false;
+    private List<TripPriceDto> _tripPrices = new();
+    private int _numberOfTravellers = 0;
+
+    private TripDto _selectedTrip = null;
+    private TripDto _tripBeforeEdit;
+    private HashSet<TripDto> _selectedTrips = new();
+
+    [CascadingParameter]
+    private StateProvider? StateProvider { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTrips();
+    }
+
+    private async Task LoadTrips()
+    {
+        _loading = true;
+        if (StateProvider?.VehicleId != null && StateProvider.VehicleId != Guid.Empty)
+        {
+            var data = await TripService.GetTrips(StateProvider.VehicleId.Value, null, null, _page * _take, _take);
+            _trips = data.Items.OrderByDescending(e => e.TripEndTimestamp).ToList();
+            _totalCountOfTrips = data.TotalCount;
+        }
+        
+        _loading = false;
+    }
+
+    private void BackupTrip(object element)
+    {
+        _tripBeforeEdit = new TripDto
+        {
+            FuelAmount = ((TripDto) element).FuelAmount,
+            FuelPrice = ((TripDto) element).FuelPrice,
+            Description = ((TripDto) element).Description
+        };
+    }
+
+    private void ItemHasBeenCommitted(object element)
+    {
+        TripService.UpdateTrip((TripDto) element);
+    }
+
+    private void ResetItemToOriginalValues(object element)
+    {
+        ((TripDto) element).FuelAmount = _tripBeforeEdit.FuelAmount;
+        ((TripDto) element).FuelPrice = _tripBeforeEdit.FuelPrice;
+        ((TripDto) element).Description = _tripBeforeEdit.Description;
+    }
+
+    private double? GetSelectionSum(HashSet<TripDto> selectedTrips, Func<TripDto, double?> valueSelector)
+    {
+        var values = selectedTrips.Select(valueSelector).ToList();
+        if (values.Any(e => e == null))
+        {
+            return null;
+        }
+
+        return values.Sum(e => e!.Value);
+    }
+    
+    private async Task ShowMap(TripDto trip)
+    {
+        var mapPoints = new List<MapPointDto>();
+        if (StateProvider is not null)
+        {
+            mapPoints = trip.Locations.Where(e => e is {Latitude: not null, Longitude: not null}).Select(location => new MapPointDto
+            {
+                Latitude = (double) location.Latitude!,
+                Longitude = (double) location.Longitude!,
+                Name = trip.TripId
+            }).ToList();
+        }
+
+        var parameters = new DialogParameters<MapDialog>
+        {
+            {x => x.MapPoints, mapPoints}
+        };
+
+        var options = new DialogOptions {CloseOnEscapeKey = true, MaxWidth = MaxWidth.Medium};
+        await DialogService.ShowAsync<MapDialog>("Trip Map", parameters, options);
+    }
+
+    private async Task PageChanged(int i)
+    {
+        _page = i - 1;
+        await LoadTrips();
+    }
+
+    private void OnSelectedItemsChanged(HashSet<TripDto> selectedItems)
+    {
+        _selectedTrips = selectedItems;
+        _tripPrices.Clear();
+        
+        if (_selectedTrips.Count == 0)
+        {
+            return;
+        }
+
+        var trips = _selectedTrips.OrderByDescending(e => e.ApproximateTripStartTimestamp).ToList();
+       
+        var numberOfTrips = trips.Count;
+        var maxNumberOfTravellers = trips.Max(e => e.NumberOfTravellers);
+        _numberOfTravellers = maxNumberOfTravellers;
+        
+        var sumTripPrice = new TripPriceDto
+        {
+            TripId = "Sum",
+            TravellerFuelPrices = new List<double>()
+        };
+        
+        for (var j = 0; j < maxNumberOfTravellers; j++)
+        {
+            sumTripPrice.TravellerFuelPrices.Add(0.0);
+        }
+
+        for (var i = 0; i < numberOfTrips; i++)
+        {
+            var trip = trips.ElementAt(i);
+            
+            var tripPrice = new TripPriceDto
+            {
+                TripId = trip.TripId,
+                TravellerFuelPrices = new List<double>()
+            };
+           
+            _tripPrices.Add(tripPrice);
+
+            for (var j = 0; j < maxNumberOfTravellers; j++)
+            {
+                var price = 0.0;
+                if (j < trip.NumberOfTravellers)
+                {
+                    price = (trip.FuelPrice / trip.NumberOfTravellers) ?? 0.0;
+                }
+
+                tripPrice.TravellerFuelPrices.Add(price);
+                sumTripPrice.TravellerFuelPrices[j] += price;
+            }
+        }
+
+                    
+        _tripPrices.Add(sumTripPrice);
+
+        StateHasChanged();
+    }
+
+    private async Task GenerateQrCodeDialog(double tfp)
+    {
+        var info = QrHelper.Generate("QrPayment",
+            AppConfig.QrPaymentAccountNumber,
+            Utils.RoundDoubleToDecimal(tfp),
+            AppConfig.QrPaymentVariableSymbol,
+            AppConfig.QrPaymentText,
+            AppConfig.QrPaymentRecipientName,
+            AppConfig.QrPaymentRecipientEmail);
+        
+        var qrData = QrCode.EncodeText(info.QrCodeData, QrCode.Ecc.Medium);
+        var qrSvg = qrData.ToSvgString(0);
+        
+        var plainTextBytes = System.Text.Encoding.UTF8.GetBytes(qrSvg);
+        var base64Data = Convert.ToBase64String(plainTextBytes);  
+        var svgData = String.Format("data:image/svg+xml;base64,{0}", base64Data);  
+        
+        var parameters = new DialogParameters<QrDialog>
+        {
+            {x => x.Base64SvgData, svgData},
+            {x => x.Title, $"Payment for {Utils.RoundDoubleToDecimalString(tfp)} to account {AppConfig.QrPaymentAccountNumber}."}
+        };
+        
+        var options = new DialogOptions {CloseOnEscapeKey = true, MaxWidth = MaxWidth.Medium};
+        await DialogService.ShowAsync<QrDialog>("QR Payment", parameters, options);
+
+    }
+
+}

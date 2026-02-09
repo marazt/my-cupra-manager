@@ -1,0 +1,174 @@
+﻿@page "/locations"
+@using System.Globalization
+@using global::App.Components.ViewDtos
+@using Management.Dtos
+@using Management.Services
+@using Microsoft.AspNetCore.Authorization
+@using Color = MudBlazor.Color
+@inject ILocationService LocationService
+
+@attribute [Authorize]
+
+<PageTitle>Locations</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Locations</MudText>
+<MudText Typo="Typo.body1" Class="mb-8">Locations of the car.</MudText>
+
+@if (_locations == null)
+{
+    @if (StateProvider?.VehicleId == null || StateProvider.VehicleId == Guid.Empty)
+    {
+        <MudAlert Severity="Severity.Info">Please select a vehicle in <a href="/garage">Garage</a> first.</MudAlert>
+    }
+    else
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+}
+else
+{
+    if (_loading)
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+    
+    <MudTable Items="@_locations" 
+              Hover="true" 
+              SortLabel="Sort By" 
+              Elevation="0" 
+              AllowUnsorted="false" 
+              Striped="true" 
+              Dense="false"
+              FixedHeader="true"
+              RowsPerPage="@_take"
+              >
+        <HeaderContent>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<LocationDto, object>(x=>x.CreatedAt)">Created At</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<LocationDto, object>(x => x.Latitude)">Latitude
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<LocationDto, object>(x => x.Longitude)">Longitude
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Created At">@context.CreatedAt.FormatToDatetime()</MudTd>
+            <MudTd DataLabel="Latitude">@context.Latitude?.ToString(CultureInfo.InvariantCulture)</MudTd>
+            <MudTd DataLabel="Longitude">@context.Longitude?.ToString(CultureInfo.InvariantCulture)</MudTd>
+            <MudTd DataLabel="">
+                <MudButton
+                    Variant="Variant.Filled"
+                    OnClick="async () => await SetLocation(context)"
+                    Color="Color.Primary"
+                >Select
+                </MudButton>
+            </MudTd>
+        </RowTemplate>
+
+        <PagerContent>
+            <MudPagination SelectedChanged="PageChanged" Count="@((_totalCountOfLocations + _take - 1) / _take)" Class="pa-12" Style=""/>
+        </PagerContent>
+    </MudTable>
+
+    <br/>
+    <br/>
+
+    <SfMaps Height="800">
+        @* To zoom and pan *@
+        <MapsZoomSettings Enable="true">
+            <MapsZoomToolbarSettings>
+                <MapsZoomToolbarButton ToolbarItems="new List<ToolbarItem>() { ToolbarItem.Zoom, ToolbarItem.ZoomIn, ToolbarItem.ZoomOut,
+             ToolbarItem.Pan, ToolbarItem.Reset }"></MapsZoomToolbarButton>
+            </MapsZoomToolbarSettings>
+        </MapsZoomSettings>
+        <MapsLayers>
+            <MapsLayer UrlTemplate="https://tile.openstreetmap.org/level/tileX/tileY.png" TValue="string">
+                @if (_mapPoints != null)
+                {
+                    <MapsMarkerSettings>
+                        <MapsMarker Visible="true" Height="25" Width="15" DataSource="_mapPoints" TValue="MapPointDto">
+                        </MapsMarker>
+                    </MapsMarkerSettings>
+                }
+            </MapsLayer>
+        </MapsLayers>
+    </SfMaps>
+}
+
+@code {
+
+    private List<LocationDto>? _locations;
+    private int _totalCountOfLocations = 0;
+    private int _page = 0;
+    private int _take = 20;
+    private List<MapPointDto>? _mapPoints;
+    private bool _loading = false;
+    
+    [CascadingParameter]
+    private StateProvider? StateProvider { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLocations();
+    }
+    
+    private async Task LoadLocations()
+    {
+        _loading = true;
+        if (StateProvider?.VehicleId != null && StateProvider.VehicleId != Guid.Empty)
+        {
+            var data = await LocationService.GetLocations(StateProvider.VehicleId.Value, _page * _take, _take);
+            _locations = data.Items;
+            _totalCountOfLocations = data.TotalCount;
+            
+            var latestLocation = _locations.FirstOrDefault();
+            if (latestLocation != null && latestLocation.Latitude != null && latestLocation.Longitude != null)
+            {
+                _mapPoints = new List<MapPointDto>
+                {
+                    new()
+                    {
+                        Latitude = (double) latestLocation.Latitude!,
+                        Longitude = (double) latestLocation.Longitude!,
+                        Name = "Car"
+                    }
+                };
+            }
+        }
+        
+        _loading = false;
+    }
+
+    private async Task SetLocation(LocationDto location)
+    {
+        if (StateProvider is not null)
+        {
+            _mapPoints = new List<MapPointDto>
+            {
+                new()
+                {
+                    Latitude = (double) location.Latitude!,
+                    Longitude = (double) location.Longitude!,
+                    Name = "Car"
+                }
+            };
+            StateProvider.StateChanged();
+        }
+    }
+    
+    private async Task PageChanged(int i)
+    {
+        _page = i - 1;
+        await LoadLocations();
+    }
+
+}

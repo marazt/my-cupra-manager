@@ -1,0 +1,53 @@
+@using global::App.Components.ViewDtos
+@using Microsoft.AspNetCore.Authorization
+@using Color = MudBlazor.Color
+
+@attribute [Authorize]
+
+<MudDialog>
+    <TitleContent>
+        Trip Map
+    </TitleContent>
+    <DialogContent>
+        <div style="min-width:400px; max-width: 800px; width: 800px;">
+            <SfMaps Width="100%">
+                @* To zoom and pan *@
+                <MapsZoomSettings Enable="true">
+                    <MapsZoomToolbarSettings>
+                        <MapsZoomToolbarButton
+                            ToolbarItems="new List<ToolbarItem>() {ToolbarItem.Zoom, ToolbarItem.ZoomIn, ToolbarItem.ZoomOut, ToolbarItem.Pan, ToolbarItem.Reset}"></MapsZoomToolbarButton>
+                    </MapsZoomToolbarSettings>
+                </MapsZoomSettings>
+                <MapsLayers>
+                    <MapsLayer UrlTemplate="https://tile.openstreetmap.org/level/tileX/tileY.png" TValue="string">
+                        @if (MapPoints != null)
+                        {
+                            <MapsMarkerSettings>
+                                <MapsMarker Visible="true" Height="25" Width="15" DataSource="MapPoints" TValue="MapPointDto">
+                                </MapsMarker>
+                            </MapsMarkerSettings>
+                        }
+                    </MapsLayer>
+                </MapsLayers>
+            </SfMaps>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" OnClick="Submit">Ok</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter]
+    public List<MapPointDto> MapPoints { get; set; }
+
+    private void Submit()
+    {
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+
+}

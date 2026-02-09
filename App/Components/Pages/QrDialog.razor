@@ -1,0 +1,36 @@
+@using Microsoft.AspNetCore.Authorization
+@using Color = MudBlazor.Color
+
+@attribute [Authorize]
+
+<MudDialog>
+    <TitleContent>
+        @Title
+    </TitleContent>
+    <DialogContent>
+        <div style="min-width:400px; max-width: 800px; width: 800px;">
+            <img src="@Base64SvgData" alt="QR Code">
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" OnClick="Submit">Ok</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter]
+    public string Base64SvgData { get; set; }
+    
+    [Parameter]
+    public string Title { get; set; }
+
+    private void Submit()
+    {
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+
+}

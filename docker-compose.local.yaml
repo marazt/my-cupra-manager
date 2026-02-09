@@ -1,0 +1,16 @@
+﻿services:
+  mcm_app:
+    image: mcm
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    container_name: mcm_app
+    restart: always
+    env_file:
+      - ./.env
+    networks:
+      - default
+    ports:
+      - "8050:8080"
+    volumes:
+        - "/Users/marekpolak/Projects/private/my-cupra-manager/MyCupraManager/App/db:/db"

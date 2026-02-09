@@ -1,0 +1,291 @@
+﻿@page "/vehicle"
+@using System.Globalization
+@using Client.MyCupraModels
+@using Management.Services
+@using Microsoft.AspNetCore.Authorization
+@inject ISyncService SyncService
+
+@attribute [Authorize]
+
+<PageTitle>Vehicle</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Vehicle</MudText>
+<MudText Typo="Typo.body1" Class="mb-8">Here you can see details of your selected vehicle from the garage.</MudText>
+
+@if (_vehicle == null)
+{
+    @if (StateProvider?.VehicleVin == null)
+    {
+        <MudAlert Severity="Severity.Info">Please select a vehicle in <a href="/garage">Garage</a> first.</MudAlert>
+    }
+    else
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="MudBlazor.Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+}
+else
+{
+    <MudGrid>
+        <MudItem xs="3">
+            <MudText Typo="Typo.h5">Specification</MudText>
+            <br/>
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Brand" SecondaryText="@_vehicle?.Specifications.Brand.ToString()" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Model" SecondaryText="@_vehicle?.Specifications.Model" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Model Version" SecondaryText="@_vehicle?.Specifications.ModVersion" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Vehicle Model" SecondaryText="@_vehicle?.Specifications.VehicleModel.ToString()" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Model Year" SecondaryText="@_vehicle?.Specifications.ModelYear" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Sales Type" SecondaryText="@_vehicle?.Specifications.SalesType" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Steering on Right" SecondaryText="@BoolToText(_vehicle?.Specifications.SteeringRight)" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Heated Seats" SecondaryText="@BoolToText(_vehicle?.Specifications.HeatedSeats)" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Sunroof" SecondaryText="@BoolToText(_vehicle?.Specifications.Sunroof)" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Rims" SecondaryText="@_vehicle?.Specifications.Wheels.Rims" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Tires" SecondaryText="@_vehicle?.Specifications.Wheels.Tires" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Exterior Color" SecondaryText="@_vehicle?.Specifications.Colors.Exterior" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Interior Color" SecondaryText="@_vehicle?.Specifications.Colors.Interior" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Roof Color" SecondaryText="@_vehicle?.Specifications.Colors.Roof" IconColor="MudBlazor.Color.Primary"
+                                 Icon="@Icons.Material.Filled.Info"/>
+                </MudList>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="3">
+            <MudText Typo="Typo.h5">Status</MudText>
+            <br/>
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Locked" SecondaryText="@BoolToText(_vehicle?.Status.Locked)"
+                                 IconColor="@BoolToColor(_vehicle?.Status.Locked)"
+                                 Icon="@BoolToIcon(_vehicle?.Status.Locked)"/>
+
+                    <MudListItem Text="Engine" SecondaryText="@_vehicle?.Status.Engine"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Engine))"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Engine))"/>
+
+                    <MudListItem Text="Front Left Door Locked" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Doors.FrontLeft.Locked)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Doors.FrontLeft.Locked))"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Doors.FrontLeft.Locked))"/>
+
+                    <MudListItem Text="Front Left Door Open" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Doors.FrontLeft.Open)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Doors.FrontLeft.Open), invert: true)"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Doors.FrontLeft.Open), invert: true)"/>
+
+                    <MudListItem Text="Front Right Door Locked" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Doors.FrontRight.Locked)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Doors.FrontRight.Locked))"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Doors.FrontRight.Locked))"/>
+
+                    <MudListItem Text="Front Right Door Open" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Doors.FrontRight.Open)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Doors.FrontRight.Open), invert: true)"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Doors.FrontRight.Open), invert: true)"/>
+
+                    <MudListItem Text="Rear Left Door Locked" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Doors.RearLeft.Locked)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Doors.RearLeft.Locked))"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Doors.RearLeft.Locked))"/>
+
+                    <MudListItem Text="Rear Left Door Open" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Doors.RearLeft.Open)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Doors.RearLeft.Open), invert: true)"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Doors.RearLeft.Open), invert: true)"/>
+
+                    <MudListItem Text="Rear Right Door Locked" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Doors.RearRight.Locked)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Doors.RearRight.Locked))"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Doors.RearRight.Locked))"/>
+
+                    <MudListItem Text="Rear Right Door Open" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Doors.RearRight.Open)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Doors.RearRight.Open), invert: true)"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Doors.RearRight.Open), invert: true)"/>
+
+                    <MudListItem Text="Trunk Locked" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Trunk.Locked)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Trunk.Locked))"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Trunk.Locked))"/>
+
+                    <MudListItem Text="Trunk Open" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Trunk.Open)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Trunk.Open), invert: true)"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Trunk.Open), invert: true)"/>
+
+                    @* <MudListItem Text="Hood Locked" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Hood.Locked)" *@
+                    @*              IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Hood.Locked))" *@
+                    @*              Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Hood.Locked))"/> *@
+
+                    <MudListItem Text="Hood Open" SecondaryText="@FormatYesNoToText(_vehicle?.Status.Hood.Open)"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.Hood.Open), invert: true)"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.Hood.Open), invert: true)"/>
+
+                    <MudListItem Text="Front Left Window" SecondaryText="@_vehicle?.Status.Windows.FrontLeft"
+                                 IconColor="@BoolToColor(FormatClosedToBool(_vehicle?.Status.Windows.FrontLeft))"
+                                 Icon="@BoolToIcon(FormatClosedToBool(_vehicle?.Status.Windows.FrontLeft))"/>
+
+                    <MudListItem Text="Front Right Window" SecondaryText="@_vehicle?.Status.Windows.FrontRight"
+                                 IconColor="@BoolToColor(FormatClosedToBool(_vehicle?.Status.Windows.FrontRight))"
+                                 Icon="@BoolToIcon(FormatClosedToBool(_vehicle?.Status.Windows.FrontRight))"/>
+
+                    <MudListItem Text="Rear Left Window" SecondaryText="@_vehicle?.Status.Windows.RearLeft"
+                                 IconColor="@BoolToColor(FormatClosedToBool(_vehicle?.Status.Windows.RearLeft))"
+                                 Icon="@BoolToIcon(FormatClosedToBool(_vehicle?.Status.Windows.RearLeft))"/>
+
+                    <MudListItem Text="Rear Right Window" SecondaryText="@_vehicle?.Status.Windows.RearRight"
+                                 IconColor="@BoolToColor(FormatClosedToBool(_vehicle?.Status.Windows.RearRight))"
+                                 Icon="@BoolToIcon(FormatClosedToBool(_vehicle?.Status.Windows.RearRight))"/>
+
+                    <MudListItem Text="Lights" SecondaryText="@_vehicle?.Status.Lights"
+                                 IconColor="@BoolToColor(FormatClosedToBool(_vehicle?.Status.Lights))"
+                                 Icon="@BoolToIcon(FormatClosedToBool(_vehicle?.Status.Lights))"/>
+
+                    <MudListItem Text="Sun Roof" SecondaryText="@_vehicle?.Status.SunRoof"
+                                 IconColor="@BoolToColor(FormatYesNoToBool(_vehicle?.Status.SunRoof))"
+                                 Icon="@BoolToIcon(FormatYesNoToBool(_vehicle?.Status.SunRoof))"/>
+                </MudList>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="3">
+            <MudText Typo="Typo.h5">Mileage</MudText>
+            <br/>
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Overall Mileage (km)" SecondaryText="@_vehicle?.Mileage.MileageKm?.ToString(CultureInfo.InvariantCulture)"
+                                 IconColor="MudBlazor.Color.Primary" Icon="@Icons.Material.Filled.Info"/>
+
+                    @foreach (var range in _vehicle?.Ranges.Ranges)
+                    {
+                        <MudListItem Text="@SplitRangeTypeDataModel(range.RangeName)" SecondaryText="@range.Value.ToString(CultureInfo.InvariantCulture)"
+                                     IconColor="MudBlazor.Color.Primary" Icon="@Icons.Material.Filled.Info"/>
+                    }
+                </MudList>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="3">
+            <MudText Typo="Typo.h5">Parking Position</MudText>
+            <br/>
+            <MudPaper Class="d-flex align-left justify-left mud-width-full py-8">
+                <MudList T="string" ReadOnly="true">
+                    <MudListItem Text="Latitude" SecondaryText="@_vehicle?.ParkingPosition.Latitude?.ToString(CultureInfo.InvariantCulture)"
+                                 IconColor="MudBlazor.Color.Primary" Icon="@Icons.Material.Filled.Info"/>
+                    <MudListItem Text="Longitude" SecondaryText="@_vehicle?.ParkingPosition.Longitude?.ToString(CultureInfo.InvariantCulture)"
+                                 IconColor="MudBlazor.Color.Primary" Icon="@Icons.Material.Filled.Info"/>
+                </MudList>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private VehicleInfo? _vehicle;
+
+    [CascadingParameter]
+    private StateProvider? StateProvider { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (StateProvider?.VehicleVin != null)
+        {
+            _vehicle = await SyncService.GetVehicleInfo(StateProvider.VehicleVin);
+        }
+    }
+
+    private string BoolToText(bool? value, string trueText = "Yes", string falseText = "No", string nullText = "Unknown")
+    {
+        var result = value switch
+        {
+            true => trueText,
+            false => falseText,
+            _ => nullText
+        };
+        return result;
+    }
+
+    private string FormatYesNoToText(string? text, string nullText = "Unknown")
+    {
+        if (text == null)
+        {
+            return nullText;
+        }
+
+        var textLower = text.ToLower();
+        var result = textLower switch
+        {
+            "yes" or "true" => "Yes",
+            "no" or "false" => "No",
+            _ => nullText
+        };
+        return result;
+    }
+
+    private bool? FormatClosedToBool(string? text)
+    {
+        if (text == null)
+        {
+            return null;
+        }
+
+        var textLower = text.ToLower();
+        bool? result = textLower switch
+        {
+            "closed" or "off" => true,
+            "opened" or "on" => false,
+            _ => null
+        };
+        return result;
+    }
+
+    private bool? FormatYesNoToBool(string? text)
+    {
+        if (text == null)
+        {
+            return null;
+        }
+
+        var textLower = text.ToLower();
+        bool? result = textLower switch
+        {
+            "yes" or "true" => true,
+            "no" or "false" => false,
+            _ => null
+        };
+        return result;
+    }
+
+    private string SplitRangeTypeDataModel(RangeTypeDataModel rangeType)
+    {
+        return "Remaining " + rangeType.ToString().Replace("Km", " Mileage (km)");
+    }
+
+    private MudBlazor.Color BoolToColor(bool? value, MudBlazor.Color trueColor = MudBlazor.Color.Success, MudBlazor.Color falseColor = MudBlazor.Color.Warning, MudBlazor.Color defaultColor = MudBlazor.Color.Primary, bool invert = false)
+    {
+        var result = value switch
+        {
+            true => invert ? falseColor : trueColor,
+            false => invert ? trueColor : falseColor,
+            _ => defaultColor
+        };
+        return result;
+    }
+
+    private string BoolToIcon(bool? value, string trueIcon = Icons.Material.Filled.Check, string falseIcon = Icons.Material.Filled.Error, string defaultIcon = Icons.Material.Filled.QuestionMark, bool invert = false)
+    {
+        var result = value switch
+        {
+            true => invert ? falseIcon : trueIcon,
+            false => invert ? trueIcon : falseIcon,
+            _ => defaultIcon
+        };
+        return result;
+    }
+
+}

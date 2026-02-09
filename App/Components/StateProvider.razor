@@ -1,0 +1,102 @@
+﻿@using Management.Services
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@inject ProtectedSessionStorage ProtectedSessionStore
+@inject IVehicleService VehicleService
+@inject NavigationManager NavigationManager
+
+@* This code was commented cause there is issue with colliding with authentication flow when the redirect causes that _isLoaded is false *@
+@* @if (_isLoaded) *@
+@* { *@
+@*     <CascadingValue Value="this"> *@
+@*         @ChildContent *@
+@*     </CascadingValue> *@
+@* } *@
+@* else *@
+@* { *@
+@*     <MudProgressCircular Color="MudBlazor.Color.Primary" Indeterminate="true"/> // TODO: Center. *@
+@* } *@
+
+<CascadingValue Value="this">
+    @ChildContent
+</CascadingValue>
+
+@code {
+
+    private const string VEHICLE_ID = "VehicleId";
+    private const string VEHICLE_NICKNAME = "VehicleNickname";
+    private const string VEHICLE_VIN = "VehicleVin";
+
+    private bool _isLoaded;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    public Guid? VehicleId { get; private set; }
+
+    public string? VehicleNickname { get; private set; }
+
+    public string? VehicleVin { get; private set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var isLoaded = _isLoaded;
+            _isLoaded = true;
+            // This hack because of authentication stuff and force refreshing when switching to server rendering (see AuthLayout.razor).
+            if (!isLoaded)
+            {
+                await LoadStateAsync();
+                StateHasChanged();
+            }
+        }
+    }
+
+    public async Task SetVehicleId(Guid vehicleId)
+    {
+        await ProtectedSessionStore.SetAsync(VEHICLE_ID, vehicleId);
+        VehicleId = vehicleId;
+    }
+
+    public async Task SetVehicleNickname(string nickname)
+    {
+        await ProtectedSessionStore.SetAsync(VEHICLE_NICKNAME, nickname);
+        VehicleNickname = nickname;
+    }
+
+    public async Task SetVehicleVin(string vin)
+    {
+        await ProtectedSessionStore.SetAsync(VEHICLE_VIN, vin);
+        VehicleVin = vin;
+    }
+
+    public void StateChanged()
+    {
+        StateHasChanged();
+    }
+
+    private async Task LoadStateAsync()
+    {
+        VehicleId = await LoadStateAsync<Guid>(VEHICLE_ID);
+        VehicleVin = await LoadStateAsync<string>(VEHICLE_VIN);
+        VehicleNickname = await LoadStateAsync<string>(VEHICLE_NICKNAME);
+
+        if (VehicleId == null || VehicleId == Guid.Empty)
+        {
+            var vehicle = (await VehicleService.GetVehicles()).Items.FirstOrDefault();
+            if (vehicle != null)
+            {
+                VehicleId = vehicle.Id;
+                VehicleVin = vehicle.Vin;
+                VehicleNickname = vehicle.Nickname;
+            }
+        }
+    }
+
+    private async Task<T?> LoadStateAsync<T>(string key)
+    {
+        var result = await ProtectedSessionStore.GetAsync<T>(key);
+        return result.Success ? result.Value : default;
+    }
+
+}

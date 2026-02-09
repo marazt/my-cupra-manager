@@ -1,0 +1,25 @@
+﻿@page "/auth/access-denied"
+
+<br/>
+<br/>
+<br/>
+
+<MudGrid Justify="Justify.Center" Style=@("$color:{Color.Primary}; align-items: center;")>
+    <MudStack>
+        <MudItem Style="align-items: center;">
+            <img src="logo.svg" alt="Logo" style="height: 100px; width: 150px; margin-left: -17px;"/>
+        </MudItem>
+        <MudItem Style=@("$color:{Colors.Primary}; align-items: center;")>
+            My Cupra Manager
+        </MudItem>
+        <MudItem>
+            <MudAlert Severity="Severity.Error" Square="true" Class="my-2" Height="64px" Style="margin-left: -23px;">Access Denied</MudAlert>
+        </MudItem>
+    </MudStack>
+</MudGrid>
+
+@code
+
+{
+
+}

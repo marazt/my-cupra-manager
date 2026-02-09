@@ -1,0 +1,20 @@
+﻿@page "/auth/login"
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Google
+
+@code
+{
+    [CascadingParameter]
+    public HttpContext HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authProperties = new AuthenticationProperties
+        {
+            RedirectUri = Constants.AfterLoginPath
+        };
+
+        var result = TypedResults.Challenge(authProperties, [GoogleDefaults.AuthenticationScheme]);
+        await result.ExecuteAsync(HttpContext);
+    }
+}

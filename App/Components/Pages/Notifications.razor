@@ -1,0 +1,114 @@
+﻿@page "/notifications"
+@using global::App.Dtos
+@using global::App.Services
+@using Microsoft.AspNetCore.Authorization
+@using Serilog.Events
+@using Color = MudBlazor.Color
+@inject INotificationsProvider NotificationsProvider
+
+@attribute [Authorize]
+
+<PageTitle>Notifications</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Notifications</MudText>
+<MudText Typo="Typo.body1" Class="mb-8">Here you can see notifications such warning and errors.</MudText>
+
+@if (_notifications == null)
+{
+    <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+        <MudProgressCircular Color="MudBlazor.Color.Primary" Indeterminate="true"/>
+    </MudOverlay>
+}
+else
+{
+    if (_loading)
+    {
+        <MudOverlay Visible="true" DarkBackground="true" Absolute="true" ZIndex="9999">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true"/>
+        </MudOverlay>
+    }
+    
+    <MudTable Items="@_notifications" 
+              Hover="true" 
+              SortLabel="Sort By" 
+              Elevation="0" 
+              AllowUnsorted="false" 
+              Striped="true" 
+              Dense="false" 
+              FixedHeader="true"
+              RowsPerPage="@_take"
+              >
+        <HeaderContent>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<NotificationDto, object>(x=>x.Timestamp)">Created At</MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<NotificationDto, object>(x => x.Level)">Level
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                <MudTableSortLabel SortBy="new Func<NotificationDto, object>(x => x.Context)">Context
+                </MudTableSortLabel>
+            </MudTh>
+            <MudTh>
+                Message
+            </MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Created At">@context.Timestamp.FormatToDatetime()</MudTd>
+            <MudTd DataLabel="Level" Style="@ResolveLevelColor(context.Level)" >@context.Level</MudTd>
+            <MudTd DataLabel="Context">@context.Context</MudTd>
+            <MudTd DataLabel="Message">@context.Message</MudTd>
+        </RowTemplate>
+
+        <PagerContent>
+            <MudPagination SelectedChanged="PageChanged" Count="@((_totalCountOfUpdates) / _take)" Class="pa-12" Style=""/>
+        </PagerContent>
+    </MudTable>
+}
+
+@code {
+    private List<NotificationDto>? _notifications;
+    private int _totalCountOfUpdates = 0;
+    private int _page = 0;
+    private int _take = 20;
+    private bool _loading = false;
+
+    [CascadingParameter]
+    private StateProvider? StateProvider { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadNotifications();
+    }
+
+    private async Task LoadNotifications()
+    {
+        _loading = true;
+        var data = NotificationsProvider.GetNotifications(_page * _take, _take);
+        _notifications = data.Items;
+        _totalCountOfUpdates = data.TotalCount;
+        _loading = false;
+    }
+    
+    private async Task PageChanged(int i)
+    {
+        _page = i - 1;
+        await LoadNotifications();
+    }
+    
+    private string ResolveLevelColor(LogEventLevel level)
+    {
+        return level switch
+        {
+            LogEventLevel.Verbose => "color: gray;",
+            LogEventLevel.Debug => "color: gray;",
+            LogEventLevel.Information => "color: blue;",
+            LogEventLevel.Warning => "color: orange;",
+            LogEventLevel.Error => "color: red;",
+            LogEventLevel.Fatal => "color: darkred; font-weight: bold;",
+            _ => "color: black;"
+        };
+    }
+
+}

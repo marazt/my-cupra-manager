@@ -1,0 +1,35 @@
+﻿@page "/"
+@using global::App.Services
+@using Color = MudBlazor.Color
+@inject IVersionInfoProvider VersionInfoProvider
+
+<PageTitle>Home</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">My Cupra Manager <MudText Typo="Typo.caption" Inline="true">@_appVersion</MudText></MudText>
+<MudText Class="mb-8">Manage your Cupra vehicle data :)</MudText>
+
+<MudList T="string" ReadOnly="true">
+    <MudListItem Text="See you vehicles" IconColor="Color.Primary" Icon="@Icons.Material.Filled.ArrowForward"/>
+    <MudListItem Text="See details of particular vehicle" IconColor="Color.Primary" Icon="@Icons.Material.Filled.ArrowForward"/>
+    <MudListItem Text="See trips of particular vehicle" IconColor="Color.Primary" Icon="@Icons.Material.Filled.ArrowForward"/>
+    <MudListItem Text="See service actions of particular vehicle" IconColor="Color.Primary" Icon="@Icons.Material.Filled.ArrowForward"/>
+    <MudListItem Text="See stats of particular vehicle" IconColor="Color.Primary" Icon="@Icons.Material.Filled.ArrowForward"/>
+    <MudListItem Text="See locations of particular vehicle" IconColor="Color.Primary" Icon="@Icons.Material.Filled.ArrowForward"/>
+</MudList>
+
+<br/>
+<br/>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/garage">Go to Garage</MudButton>
+
+@code {
+
+    private string _appVersion = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var info = await VersionInfoProvider.GetVersionInfo();
+        _appVersion = $"{info.Timestamp.FormatToCompressedDatetime()} - {info.Commit}";
+    }
+
+}
